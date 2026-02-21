@@ -1,0 +1,20 @@
+{
+    "Group": "net.haro0.hytale",
+    "Name": "HyUnit",
+    "Version": "0.0.1",
+    "Description": "A Unit Testing framework for HyTale",
+    "Authors": [
+        {
+            "Name": "HaRo0"
+        }
+    ],
+    "Website": "",
+    "ServerVersion": "2026.02.19-1a311a592",
+    "Dependencies": {
+    },
+    "OptionalDependencies": {
+    },
+    "DisabledByDefault": false,
+    "Main": "net.haro0.hytale.hyunit.HyUnitPlugin",
+    "IncludesAssetPack": false
+}
