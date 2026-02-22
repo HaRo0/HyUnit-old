@@ -3,6 +3,7 @@ package net.haro0.hytale.hyunit.tests.runner;
 import com.hypixel.hytale.server.core.HytaleServer;
 import lombok.Getter;
 import net.haro0.hytale.hyunit.tests.TestCase;
+import net.haro0.hytale.hyunit.tests.TestCaseWrapper;
 import net.haro0.hytale.hyunit.tests.context.TestContext;
 import net.haro0.hytale.hyunit.tests.lifecycle.AfterAll;
 import net.haro0.hytale.hyunit.tests.lifecycle.AfterEach;
@@ -54,9 +55,9 @@ public class TestRunner {
 
         // Run tests
         if (options.isSerial()) {
-            runTestsSerially(testsByInstance, options);
+            runTestsSerially(testsByInstance);
         } else {
-            runTestsInParallel(testsByInstance, options);
+            runTestsInParallel(testsByInstance);
         }
 
         report.setEndTime(System.currentTimeMillis());
@@ -103,14 +104,15 @@ public class TestRunner {
     private Object getTestInstance(TestCase test) {
         // Try to extract instance from TestCaseWrapper
         try {
-            Method getInstanceMethod = test.getClass().getMethod("getInstance");
-            return getInstanceMethod.invoke(test);
+            if(test instanceof TestCaseWrapper wrapper) {
+                return wrapper.getInstance();
+            }
         } catch (Exception e) {
-            return test; // Fallback to test itself
         }
+        return test;
     }
 
-    private void runTestsSerially(Map<Object, List<TestCase>> testsByInstance, RunOptions options) {
+    private void runTestsSerially(Map<Object, List<TestCase>> testsByInstance) {
         for (Map.Entry<Object, List<TestCase>> entry : testsByInstance.entrySet()) {
             Object instance = entry.getKey();
             List<TestCase> instanceTests = entry.getValue();
@@ -125,7 +127,7 @@ public class TestRunner {
         }
     }
 
-    private void runTestsInParallel(Map<Object, List<TestCase>> testsByInstance, RunOptions options) {
+    private void runTestsInParallel(Map<Object, List<TestCase>> testsByInstance) {
         List<Future<?>> futures = new ArrayList<>();
 
         for (Map.Entry<Object, List<TestCase>> entry : testsByInstance.entrySet()) {
@@ -164,7 +166,20 @@ public class TestRunner {
     }
 
     private void runSingleTest(TestCase test, Object instance) {
-        TestContext context = new TestContext(server);
+        var annotation = test.getAnnotation();
+        var defaultWorld = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
+        if (defaultWorld == null) {
+            throw new IllegalStateException("No default world available for tests");
+        }
+        var bounds = new net.haro0.hytale.hyunit.tests.context.Bounds(
+            0,
+            0,
+            0,
+            annotation.spaceX() - 1,
+            annotation.spaceY() - 1,
+            annotation.spaceZ() - 1
+        );
+        TestContext context = new TestContext(defaultWorld, bounds);
 
         try {
             // Run @BeforeEach
@@ -237,5 +252,4 @@ public class TestRunner {
         }
     }
 }
-
 

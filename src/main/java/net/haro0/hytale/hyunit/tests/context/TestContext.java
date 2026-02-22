@@ -1,33 +1,32 @@
 package net.haro0.hytale.hyunit.tests.context;
 
-import com.hypixel.hytale.server.core.HytaleServer;
+import com.hypixel.hytale.builtin.instances.InstancesPlugin;
+import com.hypixel.hytale.math.vector.Transform;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import lombok.Getter;
-import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Provides test execution context and utilities.
- */
 @Getter
 public class TestContext {
 
-    private final HytaleServer server;
-    @Setter
-    private World world;
+    private final WorldWrapper testWorld;
+    private final WorldTickController tickController;
+    private final Map<String,World> worldInstances;
     private final List<Object> cleanupTasks;
 
-    public TestContext() {
-        this(null);
-    }
-
-    public TestContext(HytaleServer server) {
-        this.server = server;
+    public TestContext(World testWorld, Bounds bounds) {
+        // Get the default world as the main world for this test context
+        this.testWorld = new WorldWrapper(testWorld,bounds);
+        this.tickController = new WorldTickController(this.testWorld.getWorld());
+        this.worldInstances = new ConcurrentHashMap<>();
         this.cleanupTasks = new ArrayList<>();
     }
 
@@ -74,9 +73,12 @@ public class TestContext {
     }
 
     /**
-     * Execute all scheduled cleanup tasks.
+     * Execute all scheduled cleanup tasks and clean up all world instances.
      */
     public void cleanup() {
+        clearAllInstances();
+
+        // Run scheduled cleanup tasks
         for (Object task : cleanupTasks) {
             if (task instanceof Runnable) {
                 try {
@@ -96,29 +98,31 @@ public class TestContext {
      * @return The world, or null if not found
      */
     public World getWorld(String worldName) {
-        // Note: Implementation depends on Hytale API
-        // You may need to adjust this based on actual API
-        // Example: return server.getUniverse().getWorlds().stream()
-        //     .filter(w -> w.getName().equals(worldName))
-        //     .findFirst()
-        //     .orElse(null);
-        return world;
+        return worldInstances.get(worldName);
     }
 
     /**
-     * Get the default world.
-     * @return The default world
+     * Create a bounded world instance using the main world.
+     * The instance is created, saved, and can be managed.
+     *
+     * @return A new WorldWrapper instance
      */
-    public World getDefaultWorld() {
-        // Note: Implementation depends on Hytale API
-        // You may need to adjust this based on actual API
-        // Example: return server.getUniverse().getWorlds().stream()
-        //     .findFirst()
-        //     .orElse(null);
-        return world;
+    public CompletableFuture<World> createWorldInstance(String instanceName) throws java.io.IOException {
+
+        return createWorldInstance(instanceName,instanceName);
+    }
+
+    public CompletableFuture<World> createWorldInstance(String lookUpName,String instanceName){
+        return InstancesPlugin.get().spawnInstance(instanceName, lookUpName, testWorld.getWorld(), testWorld.getPosition(0,0,0)).whenComplete((w,_) -> worldInstances.put(lookUpName,w));
+    }
+
+    /**
+     * Clear all world instances and remove them from tracking.
+     */
+    public void clearAllInstances() {
+        for (World instance : worldInstances.values()) {
+            Universe.get().removeWorld(instance.getName());
+        }
+        worldInstances.clear();
     }
 }
-
-
-
-

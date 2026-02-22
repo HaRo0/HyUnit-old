@@ -172,27 +172,91 @@ public class HyAssert {
     }
 
     /**
-     * Assert that a block exists at coordinates.
-     * Note: Actual implementation depends on Hytale API
+     * Assert that a block exists (is not air) at coordinates.
      */
     public static void assertBlockExists(World world, int x, int y, int z) {
         assertNotNull(world, "World cannot be null");
-        // Note: Actual block checking would require Hytale API access
-        // This is a placeholder implementation
+
+        com.hypixel.hytale.server.core.universe.world.chunk.WorldChunk chunk =
+            world.getChunk(com.hypixel.hytale.math.util.ChunkUtil.indexChunkFromBlock(x, z));
+
+        if (chunk == null) {
+            fail(String.format("Chunk at block position (%d, %d, %d) is not loaded", x, y, z));
+        }
+
+        int blockId = chunk.getBlock(x, y, z);
+        assertTrue(blockId != 0, String.format("Expected block at (%d, %d, %d) but found air", x, y, z));
     }
 
     /**
      * Assert that a block at coordinates matches expected type.
-     * Note: Actual implementation depends on Hytale API
      */
     public static void assertBlockAt(World world, int x, int y, int z, String expectedBlockType) {
         assertNotNull(world, "World cannot be null");
         assertNotNull(expectedBlockType, "Expected block type cannot be null");
-        // Note: Actual block checking would require Hytale API access
-        // This is a placeholder implementation
-        // In real implementation:
-        // Block block = world.getBlock(x, y, z);
-        // assertEquals(expectedBlockType, block.getType());
+
+        com.hypixel.hytale.server.core.universe.world.chunk.WorldChunk chunk =
+            world.getChunk(com.hypixel.hytale.math.util.ChunkUtil.indexChunkFromBlock(x, z));
+
+        if (chunk == null) {
+            fail(String.format("Chunk at block position (%d, %d, %d) is not loaded", x, y, z));
+        }
+
+        int blockId = chunk.getBlock(x, y, z);
+
+        // Handle air block special case
+        if ("air".equals(expectedBlockType) || "minecraft:air".equals(expectedBlockType)) {
+            if (blockId != 0) {
+                com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType blockType =
+                    com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(blockId);
+                String actualType = blockType != null ? blockType.getId() : "unknown:" + blockId;
+                fail(String.format("Expected air at (%d, %d, %d) but found %s", x, y, z, actualType));
+            }
+            return;
+        }
+
+        // Get actual block type
+        com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType blockType =
+            com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(blockId);
+
+        String actualType;
+        if (blockType != null) {
+            actualType = blockType.getId();
+        } else if (blockId == 0) {
+            actualType = "air";
+        } else {
+            actualType = "unknown:" + blockId;
+        }
+
+        // Check if types match
+        if (!expectedBlockType.equals(actualType)) {
+            fail(String.format("Expected block '%s' at (%d, %d, %d) but found '%s'",
+                expectedBlockType, x, y, z, actualType));
+        }
+    }
+
+    /**
+     * Assert that a block at coordinates is air.
+     */
+    public static void assertBlockIsAir(World world, int x, int y, int z) {
+        assertBlockAt(world, x, y, z, "air");
+    }
+
+    /**
+     * Assert that a block at coordinates is NOT air.
+     */
+    public static void assertBlockNotAir(World world, int x, int y, int z) {
+        assertNotNull(world, "World cannot be null");
+
+        com.hypixel.hytale.server.core.universe.world.chunk.WorldChunk chunk =
+            world.getChunk(com.hypixel.hytale.math.util.ChunkUtil.indexChunkFromBlock(x, z));
+
+        if (chunk == null) {
+            fail(String.format("Chunk at block position (%d, %d, %d) is not loaded", x, y, z));
+        }
+
+        int blockId = chunk.getBlock(x, y, z);
+        assertFalse(blockId == 0, String.format("Expected non-air block at (%d, %d, %d) but found air", x, y, z));
     }
 }
 

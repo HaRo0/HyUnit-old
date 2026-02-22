@@ -22,6 +22,14 @@ java {
     withJavadocJar()
 }
 
+sourceSets {
+    main {
+        java {
+            exclude 'com/hypixel/**'     // Include custom World.java and other API sources
+        }
+    }
+}
+
 // Quiet warnings about missing Javadocs.
 javadoc {
     options.addStringOption('Xdoclint:-missing', '-quiet')
@@ -42,6 +50,10 @@ repositories {
 dependencies {
 
     implementation(files("$hytaleHome/install/$patchline/package/game/latest/Server/HytaleServer.jar"))
+
+    // Bytecode transformer support
+    implementation 'org.ow2.asm:asm:9.7'
+    implementation 'org.ow2.asm:asm-commons:9.7'
 
     // Optional compileOnly assets handling adapted from provided snippet
     def hytaleAssets = file("${hytaleHome}/install/release/package/game/latest/Assets.zip")
@@ -91,6 +103,10 @@ afterEvaluate {
         if (load_user_mods.toBoolean()) {
             args += "--mods=$hytaleHome/UserData/Mods"
         }
+
+        args += "--accept-early-plugins"
+        args += "--early-plugins=/home/null/IdeaProjects/HyUnit/build/libs/"
+
     }
 }
 
@@ -127,6 +143,3 @@ idea {
         downloadJavadoc = true
     }
 }
-
-
-
