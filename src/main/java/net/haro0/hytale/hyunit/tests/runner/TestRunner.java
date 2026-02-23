@@ -1,6 +1,9 @@
 package net.haro0.hytale.hyunit.tests.runner;
 
+import com.hypixel.hytale.builtin.instances.InstancesPlugin;
+import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.server.core.HytaleServer;
+import com.hypixel.hytale.server.core.universe.Universe;
 import lombok.Getter;
 import net.haro0.hytale.hyunit.tests.TestCase;
 import net.haro0.hytale.hyunit.tests.TestCaseWrapper;
@@ -11,7 +14,9 @@ import net.haro0.hytale.hyunit.tests.lifecycle.BeforeAll;
 import net.haro0.hytale.hyunit.tests.lifecycle.BeforeEach;
 import net.haro0.hytale.hyunit.tests.result.TestResult;
 import net.haro0.hytale.hyunit.tests.result.TestStatus;
+import net.haro0.hytale.hyunit.util.WorldUtils;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.*;
@@ -171,15 +176,10 @@ public class TestRunner {
         if (defaultWorld == null) {
             throw new IllegalStateException("No default world available for tests");
         }
-        var bounds = new net.haro0.hytale.hyunit.tests.context.Bounds(
-            0,
-            0,
-            0,
-            annotation.spaceX() - 1,
-            annotation.spaceY() - 1,
-            annotation.spaceZ() - 1
-        );
-        TestContext context = new TestContext(defaultWorld, bounds);
+
+        var testWorld = InstancesPlugin.get().spawnInstance(test.getInstanceName(),test.getName(),defaultWorld,new Transform(0,0,0)).join();
+        WorldUtils.allowPause(testWorld,false);
+        TestContext context = new TestContext(testWorld);
 
         try {
             // Run @BeforeEach
@@ -200,18 +200,22 @@ public class TestRunner {
         } finally {
             // Always cleanup
             context.cleanup();
+            WorldUtils.allowPause(testWorld,true);
+            WorldUtils.allowTick(testWorld,true);
+            testWorld.getWorldConfig().setDeleteOnRemove(true);
+            Universe.get().removeWorld(testWorld.getName());
         }
     }
 
-    private void runLifecycleMethod(Object instance, Class<?> annotationClass) {
+    private void runLifecycleMethod(Object instance, Class<?  extends Annotation> annotationClass) {
         runLifecycleMethod(instance, annotationClass, null);
     }
 
-    private void runLifecycleMethod(Object instance, Class<?> annotationClass, TestContext context) {
+    private void runLifecycleMethod(Object instance, Class<? extends Annotation> annotationClass, TestContext context) {
         if (instance == null) return;
 
         for (Method method : instance.getClass().getDeclaredMethods()) {
-            if (method.isAnnotationPresent((Class) annotationClass)) {
+            if (method.isAnnotationPresent(annotationClass)) {
                 try {
                     method.setAccessible(true);
 

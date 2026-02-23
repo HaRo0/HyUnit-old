@@ -21,6 +21,8 @@ public interface TestCase {
      */
     String getName();
 
+    String getInstanceName();
+
     /**
      * Get the plugin name that owns this test.
      * @return The plugin name

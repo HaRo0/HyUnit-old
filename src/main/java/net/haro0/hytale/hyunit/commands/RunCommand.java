@@ -75,13 +75,17 @@ public class RunCommand extends AbstractCommand {
 
                 // Create and run test runner
                 TestRunner runner = new TestRunner(HytaleServer.get());
-                TestExecutionReport report = runner.runTests(allTests, options);
+                var t = new Thread(() -> {
+                    TestExecutionReport report = runner.runTests(allTests, options);
 
-                // Send results
-                commandContext.sendMessage(Message.raw("\n" + report.getDetailedReport()));
+                    // Send results
+                    commandContext.sendMessage(Message.raw("\n" + report.getDetailedReport()));
 
-                // Shutdown runner
-                runner.shutdown();
+                    // Shutdown runner
+                    runner.shutdown();
+                });
+                t.start();
+
 
             } catch (Exception e) {
                 commandContext.sendMessage(Message.raw("Error running tests: " + e.getMessage()));

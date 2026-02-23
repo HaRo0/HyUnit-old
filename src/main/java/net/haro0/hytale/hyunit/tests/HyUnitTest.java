@@ -5,13 +5,9 @@ import java.lang.annotation.RetentionPolicy;
 
 @Retention(RetentionPolicy.RUNTIME)
 public @interface HyUnitTest {
-    String testName();
-    int spaceX() default 10;
-    int spaceY() default 10;
-    int spaceZ() default 10;
-    int iterations() default 1;
+    String testName() default "";
     boolean parallel() default true;
-    String instanceName();
-    String generatorName();
+    String instanceName() default "";
+    String generatorName() default "";
     int fakePlayerCount() default 0;
 }

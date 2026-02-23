@@ -29,11 +29,21 @@ public class WorldTransformer implements ClassTransformer {
     private static final String IGNORE_PAUSE_DESC = "Z";
     private static final String SETTER_NAME = "hyunitSetTickEnabled";
     private static final String SETTER_DESC = "(Z)V";
+    private static final String GETTER_NAME = "hyunitIsTickEnabled";
+    private static final String GETTER_DESC = "()Z";
     private static final String IGNORE_PAUSE_SETTER = "setIgnorePause";
+    private static final String IGNORE_PAUSE_GETTER = "getIgnorePause";
     private static final String HYUNIT_TICK_NAME = "hyunitTick";
     private static final String TICK_DESC = "(F)V";
     private static final String SHOULD_TICK_METHOD = "hyunitShouldTick";
     private static final String SHOULD_TICK_DESC = "()Z";
+    private static final String TICK_CONTEXT_FIELD = "hyunitTickContext";
+    private static final String TICK_CONTEXT_DESC = "Lnet/haro0/hytale/hyunit/tests/context/TickContext;";
+    private static final String TICK_CONTEXT_INTERNAL = "net/haro0/hytale/hyunit/tests/context/TickContext";
+    private static final String TICK_CONTEXT_GETTER = "getHyunitTickContext";
+    private static final String TICK_CONTEXT_SETTER = "setHyunitTickContext";
+    private static final String TICK_CONTEXT_GETTER_DESC = "()" + TICK_CONTEXT_DESC;
+    private static final String TICK_CONTEXT_SETTER_DESC = "(" + TICK_CONTEXT_DESC + ")V";
 
     @Override
     public int priority() {
@@ -54,9 +64,14 @@ public class WorldTransformer implements ClassTransformer {
             private boolean hasFlagField;
             private boolean hasIgnorePauseField;
             private boolean hasSetter;
+            private boolean hasGetter;
             private boolean hasIgnorePauseSetter;
+            private boolean hasIgnorePauseGetter;
             private boolean hasHyunitTick;
             private boolean renamedTick;
+            private boolean hasTickContextField;
+            private boolean hasTickContextGetter;
+            private boolean hasTickContextSetter;
 
             @Override
             public FieldVisitor visitField(int access, String fieldName, String descriptor, String signature, Object value) {
@@ -66,6 +81,9 @@ public class WorldTransformer implements ClassTransformer {
                 if (IGNORE_PAUSE_FIELD.equals(fieldName) && IGNORE_PAUSE_DESC.equals(descriptor)) {
                     hasIgnorePauseField = true;
                 }
+                if (TICK_CONTEXT_FIELD.equals(fieldName) && TICK_CONTEXT_DESC.equals(descriptor)) {
+                    hasTickContextField = true;
+                }
                 return super.visitField(access, fieldName, descriptor, signature, value);
             }
 
@@ -74,11 +92,23 @@ public class WorldTransformer implements ClassTransformer {
                 if (SETTER_NAME.equals(methodName) && SETTER_DESC.equals(descriptor)) {
                     hasSetter = true;
                 }
+                if (GETTER_NAME.equals(methodName) && GETTER_DESC.equals(descriptor)) {
+                    hasGetter = true;
+                }
                 if (IGNORE_PAUSE_SETTER.equals(methodName) && SETTER_DESC.equals(descriptor)) {
                     hasIgnorePauseSetter = true;
                 }
+                if (IGNORE_PAUSE_GETTER.equals(methodName) && GETTER_DESC.equals(descriptor)) {
+                    hasIgnorePauseGetter = true;
+                }
                 if (HYUNIT_TICK_NAME.equals(methodName) && TICK_DESC.equals(descriptor)) {
                     hasHyunitTick = true;
+                }
+                if (TICK_CONTEXT_GETTER.equals(methodName) && TICK_CONTEXT_GETTER_DESC.equals(descriptor)) {
+                    hasTickContextGetter = true;
+                }
+                if (TICK_CONTEXT_SETTER.equals(methodName) && TICK_CONTEXT_SETTER_DESC.equals(descriptor)) {
+                    hasTickContextSetter = true;
                 }
 
                 // Rename original tick(float) -> hyunitTick(float) and inject ignorePause checks
@@ -150,6 +180,13 @@ public class WorldTransformer implements ClassTransformer {
                     }
                 }
 
+                if (!hasTickContextField) {
+                    FieldVisitor fv = super.visitField(Opcodes.ACC_PRIVATE, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC, null, null);
+                    if (fv != null) {
+                        fv.visitEnd();
+                    }
+                }
+
                 if (!hasSetter) {
                     MethodVisitor mv = super.visitMethod(Opcodes.ACC_PUBLIC, SETTER_NAME, SETTER_DESC, null, null);
                     mv.visitCode();
@@ -158,6 +195,16 @@ public class WorldTransformer implements ClassTransformer {
                     mv.visitFieldInsn(Opcodes.PUTFIELD, TARGET_INTERNAL, FIELD_NAME, FIELD_DESC);
                     mv.visitInsn(Opcodes.RETURN);
                     mv.visitMaxs(2, 2);
+                    mv.visitEnd();
+                }
+
+                if (!hasGetter) {
+                    MethodVisitor mv = super.visitMethod(Opcodes.ACC_PUBLIC, GETTER_NAME, GETTER_DESC, null, null);
+                    mv.visitCode();
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, FIELD_NAME, FIELD_DESC);
+                    mv.visitInsn(Opcodes.IRETURN);
+                    mv.visitMaxs(1, 1);
                     mv.visitEnd();
                 }
 
@@ -172,23 +219,111 @@ public class WorldTransformer implements ClassTransformer {
                     mv.visitEnd();
                 }
 
+                if (!hasIgnorePauseGetter) {
+                    MethodVisitor mv = super.visitMethod(Opcodes.ACC_PUBLIC, IGNORE_PAUSE_GETTER, GETTER_DESC, null, null);
+                    mv.visitCode();
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, IGNORE_PAUSE_FIELD, IGNORE_PAUSE_DESC);
+                    mv.visitInsn(Opcodes.IRETURN);
+                    mv.visitMaxs(1, 1);
+                    mv.visitEnd();
+                }
+
+                if (!hasTickContextGetter) {
+                    MethodVisitor mv = super.visitMethod(Opcodes.ACC_PUBLIC, TICK_CONTEXT_GETTER, TICK_CONTEXT_GETTER_DESC, null, null);
+                    mv.visitCode();
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitInsn(Opcodes.ARETURN);
+                    mv.visitMaxs(1, 1);
+                    mv.visitEnd();
+                }
+
+                if (!hasTickContextSetter) {
+                    MethodVisitor mv = super.visitMethod(Opcodes.ACC_PUBLIC, TICK_CONTEXT_SETTER, TICK_CONTEXT_SETTER_DESC, null, null);
+                    mv.visitCode();
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitVarInsn(Opcodes.ALOAD, 1);
+                    mv.visitFieldInsn(Opcodes.PUTFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitInsn(Opcodes.RETURN);
+                    mv.visitMaxs(2, 2);
+                    mv.visitEnd();
+                }
+
                 // Add new tick(float) wrapper if we renamed the original
                 if (renamedTick) {
                     MethodVisitor mv = super.visitMethod(Opcodes.ACC_PROTECTED, "tick", TICK_DESC, null, null);
                     mv.visitCode();
-                    // if (!this.hyunitTickEnabled) return;
+                    // if (this.hyunitTickEnabled) { this.hyunitTick(dt); return; }
                     mv.visitVarInsn(Opcodes.ALOAD, 0);
                     mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, FIELD_NAME, FIELD_DESC);
-                    org.objectweb.asm.Label proceed = new org.objectweb.asm.Label();
-                    mv.visitJumpInsn(Opcodes.IFNE, proceed);
-                    mv.visitInsn(Opcodes.RETURN);
-                    mv.visitLabel(proceed);
-                    // this.hyunitTick(dt)
+                    org.objectweb.asm.Label notEnabled = new org.objectweb.asm.Label();
+                    mv.visitJumpInsn(Opcodes.IFEQ, notEnabled);
                     mv.visitVarInsn(Opcodes.ALOAD, 0);
                     mv.visitVarInsn(Opcodes.FLOAD, 1);
                     mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TARGET_INTERNAL, HYUNIT_TICK_NAME, TICK_DESC, false);
                     mv.visitInsn(Opcodes.RETURN);
-                    mv.visitMaxs(2, 2);
+                    mv.visitLabel(notEnabled);
+
+                    // if (this.hyunitTickContext == null || this.hyunitTickContext.isComplete()) return;
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    org.objectweb.asm.Label hasContext = new org.objectweb.asm.Label();
+                    mv.visitJumpInsn(Opcodes.IFNONNULL, hasContext);
+                    mv.visitInsn(Opcodes.RETURN);
+                    mv.visitLabel(hasContext);
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TICK_CONTEXT_INTERNAL, "isComplete", "()Z", false);
+                    org.objectweb.asm.Label notComplete = new org.objectweb.asm.Label();
+                    mv.visitJumpInsn(Opcodes.IFEQ, notComplete);
+                    mv.visitInsn(Opcodes.RETURN);
+                    mv.visitLabel(notComplete);
+
+                    // long beforeTick = System.nanoTime();
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false);
+                    mv.visitVarInsn(Opcodes.LSTORE, 2);
+
+                    // int reducedTickTime = (int)(0.95f * this.getTickStepNanos());
+                    mv.visitLdcInsn(0.95f);
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TARGET_INTERNAL, "getTickStepNanos", "()I", false);
+                    mv.visitInsn(Opcodes.I2F);
+                    mv.visitInsn(Opcodes.FMUL);
+                    mv.visitInsn(Opcodes.F2I);
+                    mv.visitVarInsn(Opcodes.ISTORE, 4);
+
+                    // while (!this.hyunitTickContext.isComplete() && System.nanoTime() - beforeTick < reducedTickTime) { ... }
+                    org.objectweb.asm.Label loopCheck = new org.objectweb.asm.Label();
+                    org.objectweb.asm.Label loopEnd = new org.objectweb.asm.Label();
+                    mv.visitLabel(loopCheck);
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TICK_CONTEXT_INTERNAL, "isComplete", "()Z", false);
+                    mv.visitJumpInsn(Opcodes.IFNE, loopEnd);
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false);
+                    mv.visitVarInsn(Opcodes.LLOAD, 2);
+                    mv.visitInsn(Opcodes.LSUB);
+                    mv.visitVarInsn(Opcodes.ILOAD, 4);
+                    mv.visitInsn(Opcodes.I2L);
+                    mv.visitInsn(Opcodes.LCMP);
+                    mv.visitJumpInsn(Opcodes.IFGE, loopEnd);
+
+                    // this.hyunitTick(this.hyunitTickContext.getTickDelta());
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TICK_CONTEXT_INTERNAL, "getTickDelta", "()F", false);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TARGET_INTERNAL, HYUNIT_TICK_NAME, TICK_DESC, false);
+
+                    // this.hyunitTickContext.markTicked();
+                    mv.visitVarInsn(Opcodes.ALOAD, 0);
+                    mv.visitFieldInsn(Opcodes.GETFIELD, TARGET_INTERNAL, TICK_CONTEXT_FIELD, TICK_CONTEXT_DESC);
+                    mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TICK_CONTEXT_INTERNAL, "markTicked", "()V", false);
+                    mv.visitJumpInsn(Opcodes.GOTO, loopCheck);
+                    mv.visitLabel(loopEnd);
+                    mv.visitInsn(Opcodes.RETURN);
+                    mv.visitMaxs(5, 5);
                     mv.visitEnd();
                 } else if (!hasHyunitTick) {
                     // Defensive: if tick wasn't found, still add a no-op hyunitTick to satisfy calls.

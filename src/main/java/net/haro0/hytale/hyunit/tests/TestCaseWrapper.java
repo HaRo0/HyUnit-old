@@ -67,6 +67,11 @@ public class TestCaseWrapper implements TestCase {
         return annotation.testName().isEmpty() ? method.getName() : annotation.testName();
     }
 
+    @Override
+    public String getInstanceName() {
+        return annotation.instanceName().isEmpty() ? "Default_Void" : annotation.instanceName();
+    }
+
     private String getStackTraceString(Throwable throwable) {
         StringBuilder sb = new StringBuilder();
         sb.append(throwable.getClass().getName()).append(": ").append(throwable.getMessage()).append("\n");

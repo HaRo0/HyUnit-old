@@ -5,63 +5,57 @@ import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import lombok.Getter;
+import net.haro0.hytale.hyunit.util.WorldUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 @Getter
 public class TestContext {
 
-    private final WorldWrapper testWorld;
-    private final WorldTickController tickController;
+    private final World testWorld;
     private final Map<String,World> worldInstances;
     private final List<Object> cleanupTasks;
 
-    public TestContext(World testWorld, Bounds bounds) {
+    public TestContext(World testWorld) {
         // Get the default world as the main world for this test context
-        this.testWorld = new WorldWrapper(testWorld,bounds);
-        this.tickController = new WorldTickController(this.testWorld.getWorld());
+        this.testWorld = testWorld;
         this.worldInstances = new ConcurrentHashMap<>();
         this.cleanupTasks = new ArrayList<>();
     }
 
-    /**
-     * Wait for a specified number of game ticks.
-     * @param ticks Number of ticks to wait
-     */
-    public void waitTicks(int ticks) {
-        if (ticks <= 0) return;
-
-        try {
-            // Simple sleep based on tick rate (50ms per tick = 20 TPS)
-            Thread.sleep(ticks * 50L);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    public void simulateTicks(World world, int tickCount, float tickDelta) {
+        var ticking = WorldUtils.isTickAllowed(world);
+        if(ticking) disableTicking(world);
+        var tickContext = new TickContext(tickCount, tickDelta);
+        var old = WorldUtils.getTickContext(world);
+        if(old != null && !old.isComplete()) {
+            throw new IllegalStateException("World is already ticking with an incomplete tick context");
         }
+        WorldUtils.setTickContext(world, tickContext);
+        while (!tickContext.isComplete()) {
+            Thread.onSpinWait();
+        }
+        if(ticking) enableTicking(world);
     }
 
-    /**
-     * Execute an async action and wait for completion.
-     * @param action The action to execute
-     * @param timeoutSeconds Timeout in seconds
-     * @return true if completed successfully
-     */
-    public boolean await(Runnable action, long timeoutSeconds) {
-        CountDownLatch latch = new CountDownLatch(1);
+    public void disableTicking(World world) {
+        WorldUtils.allowTick(world, false);
+    }
 
-        try {
-            action.run();
-            latch.countDown();
-            return latch.await(timeoutSeconds, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
+    public void enableTicking(World world) {
+        WorldUtils.allowTick(world, true);
+    }
+
+    public void disablePausing(World world) {
+        WorldUtils.allowPause(world, false);
+    }
+
+    public void enablePausing(World world) {
+        WorldUtils.allowPause(world, true);
     }
 
     /**
@@ -102,25 +96,71 @@ public class TestContext {
     }
 
     /**
-     * Create a bounded world instance using the main world.
-     * The instance is created, saved, and can be managed.
-     *
-     * @return A new WorldWrapper instance
+     * Builder for world instance spawn parameters.
      */
-    public CompletableFuture<World> createWorldInstance(String instanceName) throws java.io.IOException {
+    public class WorldInstanceBuilder {
+        private String lookUpName;
+        private String instanceName;
+        private World baseWorld;
+        private Transform returnPos;
 
-        return createWorldInstance(instanceName,instanceName);
+        private WorldInstanceBuilder() {
+            this.baseWorld = TestContext.this.testWorld;
+            this.returnPos = new Transform(0, 0, 0);
+        }
+
+        public WorldInstanceBuilder lookUpName(String lookUpName) {
+            this.lookUpName = lookUpName;
+            return this;
+        }
+
+        public WorldInstanceBuilder instanceName(String instanceName) {
+            this.instanceName = instanceName;
+            return this;
+        }
+
+        public WorldInstanceBuilder baseWorld(World baseWorld) {
+            this.baseWorld = baseWorld;
+            return this;
+        }
+
+        public WorldInstanceBuilder returnPos(Transform returnPos) {
+            this.returnPos = returnPos;
+            return this;
+        }
+
+        public CompletableFuture<World> spawn() {
+            String resolvedLookUpName = lookUpName != null ? lookUpName : instanceName;
+            return InstancesPlugin.get()
+                .spawnInstance(instanceName, resolvedLookUpName, baseWorld, returnPos)
+                .thenApply(w -> {
+                    WorldUtils.allowTick(w,false);
+                    WorldUtils.allowPause(w,false);
+                    TestContext.this.worldInstances.put(lookUpName != null ? lookUpName : w.getName(), w);
+                    return w;
+                });
+        }
     }
 
-    public CompletableFuture<World> createWorldInstance(String lookUpName,String instanceName){
-        return InstancesPlugin.get().spawnInstance(instanceName, lookUpName, testWorld.getWorld(), testWorld.getPosition(0,0,0)).whenComplete((w,_) -> worldInstances.put(lookUpName,w));
+    /**
+     * Create a bounded world instance using a builder for spawn parameters.
+     *
+     * @return A new WorldInstanceBuilder
+     */
+    public WorldInstanceBuilder createWorldInstance() {
+        return new WorldInstanceBuilder();
     }
+
 
     /**
      * Clear all world instances and remove them from tracking.
      */
     public void clearAllInstances() {
         for (World instance : worldInstances.values()) {
+            if(instance == null) continue;
+            WorldUtils.allowPause(instance,true);
+            WorldUtils.allowTick(instance,true);
+            instance.getWorldConfig().setDeleteOnRemove(true);
             Universe.get().removeWorld(instance.getName());
         }
         worldInstances.clear();
